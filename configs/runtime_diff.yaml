@@ -1,0 +1,43 @@
+experiment_name: runtime_diff
+output_dir: results/runtime_diff
+seed: 42
+max_input_tokens: 512
+max_new_tokens: 256
+
+models:
+  - Qwen/Qwen2.5-1.5B-Instruct
+
+datasets:
+  - name: mmlu_pro
+    limit: 700
+  - name: arc_challenge
+    limit: 500
+  - name: gsm8k
+    limit: 300
+
+runs:
+  - run_id: "{model_slug}__hf_fp16_b1"
+    backend: hf
+    kernel: sdpa_flash
+    dtype: float16
+    batch_size: 1
+    neighbor_regime: none
+    strict_kernel: false
+
+  - run_id: "{model_slug}__llamacpp_cuda_f16_np1"
+    backend: llamacpp
+    kernel: llama_cuda_f16
+    dtype: float16
+    batch_size: 1
+    n_parallel: 1
+    neighbor_regime: none
+    gguf_path: models/qwen2.5-1.5b-instruct-f16.gguf
+
+  - run_id: "{model_slug}__llamacpp_cuda_f16_np4"
+    backend: llamacpp
+    kernel: llama_cuda_f16
+    dtype: float16
+    batch_size: 4
+    n_parallel: 4
+    neighbor_regime: none
+    gguf_path: models/qwen2.5-1.5b-instruct-f16.gguf

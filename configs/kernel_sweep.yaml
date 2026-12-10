@@ -1,0 +1,41 @@
+experiment_name: kernel_sweep
+output_dir: results/kernel_sweep
+seed: 42
+max_input_tokens: 512
+max_new_tokens: 256
+
+models:
+  - Qwen/Qwen2.5-1.5B-Instruct
+  - meta-llama/Llama-3.2-1B-Instruct
+
+datasets:
+  - name: mmlu_pro
+    limit: 700
+  - name: arc_challenge
+    limit: 500
+  - name: gsm8k
+    limit: 300
+
+runs:
+  - run_id: "{model_slug}__eager_b1"
+    backend: hf
+    kernel: eager
+    dtype: float16
+    batch_size: 1
+    neighbor_regime: none
+
+  - run_id: "{model_slug}__sdpa_flash_b1"
+    backend: hf
+    kernel: sdpa_flash
+    dtype: float16
+    batch_size: 1
+    neighbor_regime: none
+    strict_kernel: false
+
+  - run_id: "{model_slug}__sdpa_math_b1"
+    backend: hf
+    kernel: sdpa_math
+    dtype: float16
+    batch_size: 1
+    neighbor_regime: none
+    strict_kernel: true

@@ -1,0 +1,72 @@
+experiment_name: smoke
+output_dir: results/smoke
+seed: 42
+max_input_tokens: 512
+max_new_tokens: 256
+
+models:
+  - Qwen/Qwen2.5-1.5B-Instruct
+
+datasets:
+  - name: mmlu_pro
+    limit: 20
+  - name: arc_challenge
+    limit: 20
+  - name: gsm8k
+    limit: 20
+
+runs:
+  # Axis A: Computational Kernels (B=1)
+  - run_id: "{model_slug}__axis_a_eager_b1"
+    backend: hf
+    kernel: eager
+    dtype: float16
+    batch_size: 1
+    neighbor_regime: none
+
+  - run_id: "{model_slug}__axis_a_sdpa_flash_b1"
+    backend: hf
+    kernel: sdpa_flash
+    dtype: float16
+    batch_size: 1
+    neighbor_regime: none
+    strict_kernel: false
+
+  - run_id: "{model_slug}__axis_a_sdpa_math_b1"
+    backend: hf
+    kernel: sdpa_math
+    dtype: float16
+    batch_size: 1
+    neighbor_regime: none
+    strict_kernel: true
+
+  # Axis B: Batching Geometry (B=8) & Neighbor-Length Perturbation
+  - run_id: "{model_slug}__axis_b_sdpa_b8"
+    backend: hf
+    kernel: sdpa_flash
+    dtype: float16
+    batch_size: 8
+    neighbor_regime: none
+    strict_kernel: false
+
+  - run_id: "{model_slug}__axis_b_neighbor_short20_b8"
+    backend: hf
+    kernel: sdpa_flash
+    dtype: float16
+    batch_size: 8
+    neighbor_regime: short_20
+    strict_kernel: false
+    datasets:
+      - mmlu_pro
+      - arc_challenge
+
+  - run_id: "{model_slug}__axis_b_neighbor_long400_b8"
+    backend: hf
+    kernel: sdpa_flash
+    dtype: float16
+    batch_size: 8
+    neighbor_regime: long_400
+    strict_kernel: false
+    datasets:
+      - mmlu_pro
+      - arc_challenge
