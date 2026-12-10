@@ -20,14 +20,14 @@ runs:
   - run_id: "{model_slug}__eager_b1"
     backend: hf
     kernel: eager
-    dtype: float16
+    dtype: bfloat16
     batch_size: 1
     neighbor_regime: none
 
   - run_id: "{model_slug}__sdpa_flash_b1"
     backend: hf
     kernel: sdpa_flash
-    dtype: float16
+    dtype: bfloat16
     batch_size: 1
     neighbor_regime: none
     strict_kernel: false
@@ -35,7 +35,7 @@ runs:
   - run_id: "{model_slug}__sdpa_math_b1"
     backend: hf
     kernel: sdpa_math
-    dtype: float16
+    dtype: bfloat16
     batch_size: 1
     neighbor_regime: none
     strict_kernel: true

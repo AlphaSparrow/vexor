@@ -20,14 +20,14 @@ runs:
   - run_id: "{model_slug}__axis_a_eager_b1"
     backend: hf
     kernel: eager
-    dtype: float16
+    dtype: bfloat16
     batch_size: 1
     neighbor_regime: none
 
   - run_id: "{model_slug}__axis_a_sdpa_flash_b1"
     backend: hf
     kernel: sdpa_flash
-    dtype: float16
+    dtype: bfloat16
     batch_size: 1
     neighbor_regime: none
     strict_kernel: false
@@ -35,7 +35,7 @@ runs:
   - run_id: "{model_slug}__axis_a_sdpa_math_b1"
     backend: hf
     kernel: sdpa_math
-    dtype: float16
+    dtype: bfloat16
     batch_size: 1
     neighbor_regime: none
     strict_kernel: true
@@ -44,7 +44,7 @@ runs:
   - run_id: "{model_slug}__axis_b_sdpa_b8"
     backend: hf
     kernel: sdpa_flash
-    dtype: float16
+    dtype: bfloat16
     batch_size: 8
     neighbor_regime: none
     strict_kernel: false
@@ -52,7 +52,7 @@ runs:
   - run_id: "{model_slug}__axis_b_neighbor_short20_b8"
     backend: hf
     kernel: sdpa_flash
-    dtype: float16
+    dtype: bfloat16
     batch_size: 8
     neighbor_regime: short_20
     strict_kernel: false
@@ -63,7 +63,7 @@ runs:
   - run_id: "{model_slug}__axis_b_neighbor_long400_b8"
     backend: hf
     kernel: sdpa_flash
-    dtype: float16
+    dtype: bfloat16
     batch_size: 8
     neighbor_regime: long_400
     strict_kernel: false

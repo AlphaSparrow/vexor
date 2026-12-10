@@ -127,19 +127,19 @@ class TopKCaptureLogitsProcessor(LogitsProcessor):
 
     def __call__(self, input_ids: torch.LongTensor, scores: torch.FloatTensor) -> torch.FloatTensor:
         with torch.no_grad():
-            if self.first_step_top20_ids is None:
-                k20 = min(20, scores.shape[-1])
-                top20_vals, top20_idx = torch.topk(scores.float(), k=k20, dim=-1)
-                self.first_step_top20_ids = top20_idx.detach().cpu().tolist()
-                self.first_step_top20_logits = top20_vals.detach().cpu().tolist()
+            is_first = self.first_step_top20_ids is None
+            k = min(20 if is_first else 5, scores.shape[-1])
+            top_vals, top_idx = torch.topk(scores, k=k, dim=-1)
+            ids_cpu = top_idx.detach().cpu().tolist()
+            vals_cpu = top_vals.float().detach().cpu().tolist()
 
-            k5 = min(5, scores.shape[-1])
-            top5_vals, top5_idx = torch.topk(scores.float(), k=k5, dim=-1)
-            ids_cpu = top5_idx.detach().cpu().tolist()
-            vals_cpu = top5_vals.detach().cpu().tolist()
+            if is_first:
+                self.first_step_top20_ids = ids_cpu
+                self.first_step_top20_logits = vals_cpu
+
             for row_idx in range(self.batch_size):
-                self.step_top5_ids[row_idx].append(ids_cpu[row_idx])
-                self.step_top5_logits[row_idx].append(vals_cpu[row_idx])
+                self.step_top5_ids[row_idx].append(ids_cpu[row_idx][:5])
+                self.step_top5_logits[row_idx].append(vals_cpu[row_idx][:5])
         return scores
 
 
@@ -511,13 +511,20 @@ class HFBackend(Backend):
                 )
                 # Extract only the final-token logits for target rows immediately to CPU.
                 n_targets = len(target_items)
-                last_logits = outputs.logits[:n_targets, -1, :].float()
-                k20 = min(20, last_logits.shape[-1])
-                top20_vals, top20_idx = torch.topk(last_logits, k=k20, dim=-1)
+                last_logits = outputs.logits[:n_targets, -1, :]
+                if torch.isnan(last_logits).any() or torch.isinf(last_logits).any():
+                    raise RuntimeError(
+                        f"Non-finite logits detected in {self._status.resolved_model_id} "
+                        f"(dtype={self._dtype}, kernel={self._verified_kernel}). "
+                        "Use bfloat16 for models that overflow float16."
+                    )
+                last_logits_fp32 = last_logits.float()
+                k20 = min(20, last_logits_fp32.shape[-1])
+                top20_vals, top20_idx = torch.topk(last_logits_fp32, k=k20, dim=-1)
                 top20_vals_cpu = top20_vals.detach().cpu().tolist()
                 top20_idx_cpu = top20_idx.detach().cpu().tolist()
-                last_logits_cpu = last_logits.detach().cpu()
-                del outputs, last_logits, top20_vals, top20_idx
+                last_logits_cpu = last_logits_fp32.detach().cpu()
+                del outputs, last_logits, last_logits_fp32, top20_vals, top20_idx
             peak_vram_mb = self._read_peak_vram_mb()
             elapsed_ms = (time.perf_counter() - t0) * 1000.0
             per_item_ms = elapsed_ms / len(target_items)
