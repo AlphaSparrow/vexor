@@ -1,0 +1,78 @@
+\documentclass[10pt,twocolumn]{article}
+\usepackage[margin=0.8in]{geometry}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{hyperref}
+
+\title{Vexor: Execution-Path Differential Analysis of Greedy LLM Inference}
+\author{Vexor Research Artifacts}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Greedy decoding ($\text{temperature}=0$) with frozen weights and identical token inputs is commonly treated as deterministic. Because floating-point addition and fused matrix-multiplication reductions on GPUs are non-associative, altering the execution path perturbs logits and induces prediction flips and multi-step autoregressive cascades. Vexor isolates execution-path divergence across three orthogonal axes while holding model weights constant in FP16/BF16: attention kernels (Axis A), batching and left-padded neighbor geometry (Axis B), and inference runtime stacks (Axis C).
+\end{abstract}
+
+\section{Introduction and Threat Model}
+Reproducible evaluation and safety auditing frequently assume that greedy decoding maps a fixed prompt and model checkpoint to a single canonical output. In practice, inference servers vary attention implementations, dynamic batch sizes, and neighboring sequence lengths across requests. Vexor measures how far these orthogonal execution choices shift next-token logit distributions and final task accuracy under strict bit-identical input tokenizations verified by SHA-256 prompt manifests.
+
+\section{Experimental Design}
+All models are evaluated in FP16/BF16 without quantization:
+\begin{itemize}
+  \item \textbf{Axis A (Computational Kernels):} PyTorch \texttt{eager} attention versus \texttt{sdpa} fused attention (\texttt{FLASH\_ATTENTION} or explicit \texttt{CUDNN\_ATTENTION} on builds lacking FlashAttention-2) versus \texttt{sdpa} (\texttt{MATH}) at batch size $B=1$.
+  \item \textbf{Axis B (Batching Geometry):} Batch-size sweep $B \in \{1, 4, 8, 16\}$ and neighbor-length perturbation pairing fixed MCQ prompts in $B=8$ batches with $\sim$20-token versus $\sim$400-token filler neighbors using left-padding with verified \texttt{attention\_mask} and \texttt{position\_ids}.
+  \item \textbf{Axis C (Inference Runtimes):} HuggingFace Transformers (FP16) versus \texttt{llama.cpp} CUDA (\texttt{F16} GGUF, \texttt{-np 1} and \texttt{-np 4}).
+\end{itemize}
+
+\section{Differential Results}
+All metrics in Tables~\ref{tab:diff}, \ref{tab:margin}, and \ref{tab:telemetry} and Figures~\ref{fig:margin}--\ref{fig:gsm8k} are programmatically generated from raw JSONL traces via \texttt{scripts/make\_tables.py} and \texttt{scripts/plot\_figures.py}.
+
+\begin{table*}[t]
+\centering
+\caption{Pairwise execution-path differential statistics.}
+\label{tab:diff}
+\resizebox{\textwidth}{!}{\input{../results/kernel_sweep/tables/table_differential.tex}}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{Margin-stratified prediction flip rates with 95\% Wilson confidence intervals.}
+\label{tab:margin}
+\resizebox{\textwidth}{!}{\input{../results/kernel_sweep/tables/table_margin.tex}}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{Hardware telemetry and throughput per execution path.}
+\label{tab:telemetry}
+\resizebox{\textwidth}{!}{\input{../results/kernel_sweep/tables/table_telemetry.tex}}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{../results/kernel_sweep/figures/fig1_margin_flip_curve.pdf}
+\caption{Empirical flip probability stratified by baseline logit margin.}
+\label{fig:margin}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{../results/kernel_sweep/figures/fig2_logit_drift_ecdf.pdf}
+\caption{ECDF of top-1 logit $L_1$ drift across execution axes.}
+\label{fig:ecdf}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{../results/kernel_sweep/figures/fig3_gsm8k_divergence.pdf}
+\caption{First divergent token index $t^*$ on GSM8K partitioned by cascade outcome.}
+\label{fig:gsm8k}
+\end{figure}
+
+\section{Limitations and Conclusion}
+Observed flip rates depend on hardware architecture (SM 8.9 Ada Lovelace), CUDA/cuDNN kernel versions, and model scale (0.5B--1.5B parameters). Because floating-point drift is concentrated near small decision margins ($\Delta < 0.2$), larger or more confident models may exhibit different baseline margin distributions. Vexor provides a reproducible testbed for auditing greedy non-determinism across inference stacks.
+
+\end{document}
